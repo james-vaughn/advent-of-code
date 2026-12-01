@@ -16,8 +16,16 @@ type FrequencyResults struct {
 
 func main() {
 	frequencyResults := buildFrequencyResults("input.txt")
-	solution := calculateSolution(frequencyResults)
-	fmt.Println(solution)
+
+	// sort by freq descending
+	slices.SortFunc(frequencyResults, func(i, j FrequencyResults) int {
+		return j.freq - i.freq
+	})
+	p1Solution := calculatePart1Solution(frequencyResults)
+	p2Solution := calculatePart2Solution(frequencyResults)
+
+	fmt.Printf("Part 1: %d\n", p1Solution)
+	fmt.Printf("Part 2: %d\n", p2Solution)
 }
 
 func buildFrequencyResults(filename string) []FrequencyResults {
@@ -58,11 +66,11 @@ func buildFrequencyResults(filename string) []FrequencyResults {
 	return resultsList
 }
 
-func calculateSolution(frequencyList []FrequencyResults) int {
-	// sort by freq descending
-	slices.SortFunc(frequencyList, func(i, j FrequencyResults) int {
-		return j.freq - i.freq
-	})
-
+func calculatePart1Solution(frequencyList []FrequencyResults) int {
 	return frequencyList[0].val * frequencyList[1].val * frequencyList[2].val
+}
+
+func calculatePart2Solution(frequencyList []FrequencyResults) int {
+	listLen := len(frequencyList)
+	return frequencyList[listLen-1].val * frequencyList[listLen-2].val * frequencyList[listLen-3].val
 }
