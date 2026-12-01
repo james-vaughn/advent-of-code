@@ -35,6 +35,8 @@ func buildFrequencyResults(filename string) []FrequencyResults {
 	}
 	defer file.Close()
 
+	// Read values into a map to build up the frequency results
+	// Avoids n^2 looping to build the frequency table
 	frequencyTable := make(map[int]int)
 
 	scanner := bufio.NewScanner(file)
@@ -53,14 +55,13 @@ func buildFrequencyResults(filename string) []FrequencyResults {
 		log.Fatal(err)
 	}
 
-	resultsList := make([]FrequencyResults, len(frequencyTable))
-	index := 0
+	// Dump frequency results into a table for processing the min/max values
+	resultsList := make([]FrequencyResults, 0, len(frequencyTable))
 	for k, v := range frequencyTable {
-		resultsList[index] = FrequencyResults{
+		resultsList = append(resultsList, FrequencyResults{
 			val:  k,
 			freq: v,
-		}
-		index += 1
+		})
 	}
 
 	return resultsList
