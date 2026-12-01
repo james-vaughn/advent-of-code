@@ -9,8 +9,19 @@ import (
 	"strconv"
 )
 
+type FrequencyResults struct {
+	val  int
+	freq int
+}
+
 func main() {
-	file, err := os.Open("input.txt")
+	frequencyResults := buildFrequencyResults("input.txt")
+	solution := calculateSolution(frequencyResults)
+	fmt.Println(solution)
+}
+
+func buildFrequencyResults(filename string) []FrequencyResults {
+	file, err := os.Open(filename)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -34,11 +45,6 @@ func main() {
 		log.Fatal(err)
 	}
 
-	type FrequencyResults struct {
-		val  int
-		freq int
-	}
-
 	resultsList := make([]FrequencyResults, len(frequencyTable))
 	index := 0
 	for k, v := range frequencyTable {
@@ -49,10 +55,14 @@ func main() {
 		index += 1
 	}
 
+	return resultsList
+}
+
+func calculateSolution(frequencyList []FrequencyResults) int {
 	// sort by freq descending
-	slices.SortFunc(resultsList, func(i, j FrequencyResults) int {
+	slices.SortFunc(frequencyList, func(i, j FrequencyResults) int {
 		return j.freq - i.freq
 	})
 
-	fmt.Println(resultsList[0].val * resultsList[1].val * resultsList[2].val)
+	return frequencyList[0].val * frequencyList[1].val * frequencyList[2].val
 }
