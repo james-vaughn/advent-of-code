@@ -34,10 +34,10 @@ func main() {
 func calcInputDistance(input string) int {
 	distance := 0
 	currentWaypoint := 'r'
-	for _, nextCheckpoint := range input {
-		delta := calcWaypointDistance(currentWaypoint, nextCheckpoint)
+	for _, nextWaypoint := range input {
+		delta := calcWaypointDistance(currentWaypoint, nextWaypoint)
 		distance += delta
-		currentWaypoint = nextCheckpoint
+		currentWaypoint = nextWaypoint
 	}
 
 	return distance
