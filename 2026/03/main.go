@@ -125,7 +125,15 @@ func gridUnalignedCount(forestMap ForestMap) int {
 		}
 	}
 
-	// This solution will check (p1, p2) of a square, but also (p3, p4)
+	// If a square looks like this
+	// ..#.. (p1)
+	// ....# (p2)
+	// .#... (p3)
+	// ...#. (p4)
+	// This solution will find that (p1, p2) is a square
+	// but also (p2, p4) is a square because both of those find their counterpoints
+	// using a 90 deg clockwise rotation
+	// (p3, p4) doesn't get counted as it would require a counter-clockwise rotation
 	// Must div by 2 to correct for overcounting
 	return squareCount / 2
 }
