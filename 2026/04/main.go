@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"time"
 )
 
 func main() {
@@ -20,16 +21,19 @@ func main() {
 
 	scanner := bufio.NewScanner(file)
 
+	now := time.Now()
 	totalInstructions := 0
 	for scanner.Scan() {
 		totalInstructions += minInstructions(scanner.Text())
 	}
+	ellapsed := time.Since(now)
 
 	if err := scanner.Err(); err != nil {
 		log.Fatal(err)
 	}
 
 	fmt.Printf("Min instructions: %d\n", totalInstructions)
+	fmt.Printf("Ellapsed: %s\n", ellapsed)
 }
 
 func minInstructions(barcode string) int {
