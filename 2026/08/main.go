@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"log"
+	"math"
 	"os"
 	"slices"
 	"strconv"
@@ -65,5 +66,33 @@ func password(args Args) string {
 
 func passwordPart2(args Args) string {
 	password := make([]rune, args.Length)
+
+	for i := range args.Length {
+		password[i] = passwordCharAt(i+args.Start, args)
+	}
 	return string(password)
+}
+
+func passwordCharAt(offset int, args Args) rune {
+	if offset <= len(args.Seed) {
+		return rune(args.Seed[offset-1])
+	}
+
+	k := offset - len(args.Seed)
+	step := stepContaining(k, len(args.Seed))
+	j := k - (step-1)*step/2
+
+	// char at offset should match char at
+	return passwordCharAt(2*step-j, args)
+}
+
+func stepContaining(k int, seedLen int) int {
+	n := int((math.Sqrt(float64(1+seedLen*k)) - 1) / 2)
+	for n*(n+1)/2 < k {
+		n++
+	}
+	for n > 1 && (n-1)*n/2 >= k {
+		n--
+	}
+	return n
 }
