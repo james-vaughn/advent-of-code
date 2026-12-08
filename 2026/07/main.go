@@ -4,45 +4,23 @@ import (
 	"bufio"
 	"fmt"
 	"log"
+	"math/big"
 	"os"
 	"regexp"
 	"strconv"
+
+	"github.com/james-vaughn/advent-of-code/utils"
 )
 
-type Point struct {
-	X, Y int
-}
-
-func (p Point) Add(p2 Point) Point {
-	return Point{
-		p.X + p2.X,
-		p.Y + p2.Y,
-	}
-}
-
-func (p Point) Sub(p2 Point) Point {
-	return Point{
-		p.X - p2.X,
-		p.Y - p2.Y,
-	}
-}
-
-func (p Point) Div(n int) Point {
-	return Point{
-		p.X / n,
-		p.Y / n,
-	}
-}
-
 type Instruction struct {
-	Point
+	utils.Point
 	Location string
 	Kind     string
 	A, B     string // locations between, from
 }
 
 func main() {
-	instructionTable, err := buildInstructionTable()
+	instructionTable, instructionList, err := buildInstructionTable()
 
 	if err != nil {
 		log.Fatal(err)
@@ -51,31 +29,30 @@ func main() {
 	shovelPoint := calcPosition("SHOVEL", instructionTable)
 	fmt.Println("Shovel Point", shovelPoint)
 
-	// JBH is between X and WMJVQ
-	// X is thus 2x the distance from JBH to WMJVQ
-	jbh := calcPosition("JBH", instructionTable)
-	wmjvq := calcPosition("WMJVQ", instructionTable)
-	delta := jbh.Sub(wmjvq)
-	xPoint := jbh.Sub(delta)
+	xPoint, ok := reversePositionCalc("X", instructionList)
+	if !ok {
+		log.Fatal("Failed to find X")
+	}
 	fmt.Println("X Point", xPoint)
 }
 
-func buildInstructionTable() (map[string]Instruction, error) {
+func buildInstructionTable() (map[string]Instruction, []Instruction, error) {
 	file, err := os.Open("input.txt")
 
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	scanner := bufio.NewScanner(file)
 	instructions := make(map[string]Instruction)
+	var instructionList []Instruction
 
 	// World's worst parser
 	instructionRegex := regexp.MustCompile(`^(\w+) is (?:(at) ([+-]?\d+),([+-]?\d+)|([+-]\d+),([+-]\d+) (from) (\w+)|(between) (\w+) and (\w+))$`)
 	for scanner.Scan() {
 		m := instructionRegex.FindStringSubmatch(scanner.Text())
 		if m == nil {
-			return nil, fmt.Errorf("Failed to parse %s", scanner.Text())
+			return nil, nil, fmt.Errorf("Failed to parse %s", scanner.Text())
 		}
 
 		instruction := Instruction{Location: m[1]}
@@ -100,26 +77,27 @@ func buildInstructionTable() (map[string]Instruction, error) {
 		}
 
 		instructions[instruction.Location] = instruction
+		instructionList = append(instructionList, instruction)
 	}
 
 	if err := scanner.Err(); err != nil {
 		log.Fatal(err)
 	}
 
-	return instructions, nil
+	return instructions, instructionList, nil
 }
 
-func calcPosition(location string, instructionTable map[string]Instruction) Point {
+func calcPosition(location string, instructionTable map[string]Instruction) utils.Point {
 	instruction, ok := instructionTable[location]
+
 	if !ok {
-		log.Fatalf("no instruction for location %q", location)
+		log.Fatalf("Failed to find instruction %v", instruction)
 	}
 
-	var point Point
+	var point utils.Point
 	switch instruction.Kind {
 	case "at":
 		point = instruction.Point
-		fmt.Println(point)
 	case "from":
 		fromPos := calcPosition(instruction.A, instructionTable)
 		point = fromPos.Add(instruction.Point)
@@ -128,8 +106,107 @@ func calcPosition(location string, instructionTable map[string]Instruction) Poin
 		point2 := calcPosition(instruction.B, instructionTable)
 		point = point1.Add(point2).Div(2)
 	default:
-		log.Fatalf("Unreachable: %v", instruction)
+		log.Fatalf("Uh oh")
 	}
 
 	return point
+}
+
+func reversePositionCalc(location string, instructions []Instruction) (utils.Point, bool) {
+	x, okX := solveAxis(location, instructions, func(p utils.Point) int { return p.X })
+	y, okY := solveAxis(location, instructions, func(p utils.Point) int { return p.Y })
+	return utils.Point{X: x, Y: y}, okX && okY
+}
+
+type equation struct {
+	terms    map[string]*big.Rat
+	constant *big.Rat
+}
+
+func newEquation(constant int, terms map[string]int64) equation {
+	eq := equation{terms: make(map[string]*big.Rat), constant: big.NewRat(int64(constant), 1)}
+	for name, coefficient := range terms {
+		eq.add(name, big.NewRat(coefficient, 1))
+	}
+	return eq
+}
+
+func (e equation) add(name string, amount *big.Rat) {
+	term, ok := e.terms[name]
+	if !ok {
+		term = new(big.Rat)
+		e.terms[name] = term
+	}
+	term.Add(term, amount)
+	if term.Sign() == 0 {
+		delete(e.terms, name)
+	}
+}
+
+func (e equation) eliminate(pivot string, row equation) {
+	factor, ok := e.terms[pivot]
+	if !ok {
+		return
+	}
+	factor = new(big.Rat).Set(factor)
+	for name, coefficient := range row.terms {
+		e.add(name, new(big.Rat).Neg(new(big.Rat).Mul(factor, coefficient)))
+	}
+	e.constant.Sub(e.constant, new(big.Rat).Mul(factor, row.constant))
+}
+
+func solveAxis(location string, instructions []Instruction, axis func(utils.Point) int) (int, bool) {
+	pivots := make(map[string]equation)
+
+	for _, instruction := range instructions {
+		var eq equation
+		switch instruction.Kind {
+		case "at":
+			eq = newEquation(axis(instruction.Point), map[string]int64{instruction.Location: 1})
+		case "from":
+			eq = newEquation(axis(instruction.Point), map[string]int64{instruction.Location: 1})
+			eq.add(instruction.A, big.NewRat(-1, 1))
+		case "between":
+			eq = newEquation(0, map[string]int64{instruction.Location: 2})
+			eq.add(instruction.A, big.NewRat(-1, 1))
+			eq.add(instruction.B, big.NewRat(-1, 1))
+		}
+
+		for pivot, row := range pivots {
+			eq.eliminate(pivot, row)
+		}
+		if len(eq.terms) == 0 {
+			continue
+		}
+
+		var pivot string
+		for name := range eq.terms {
+			pivot = name
+			break
+		}
+		scale := new(big.Rat).Inv(eq.terms[pivot])
+		for _, coefficient := range eq.terms {
+			coefficient.Mul(coefficient, scale)
+		}
+		eq.constant.Mul(eq.constant, scale)
+
+		for _, row := range pivots {
+			row.eliminate(pivot, eq)
+		}
+		pivots[pivot] = eq
+	}
+
+	target := newEquation(0, map[string]int64{location: 1})
+	for pivot, row := range pivots {
+		target.eliminate(pivot, row)
+	}
+	if len(target.terms) != 0 {
+		return 0, false
+	}
+
+	value := new(big.Rat).Neg(target.constant)
+	if !value.IsInt() {
+		return 0, false
+	}
+	return int(value.Num().Int64()), true
 }
