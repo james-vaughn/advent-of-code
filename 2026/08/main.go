@@ -21,7 +21,10 @@ func main() {
 		log.Fatal(err)
 	}
 
-	fmt.Println(password(args))
+	fmt.Println("Part 1", password(args))
+
+	args.Start += 100000000000000
+	fmt.Println("Part 2", passwordPart2(args))
 }
 
 func readInput(path string) (Args, error) {
@@ -58,4 +61,8 @@ func password(args Args) string {
 	}
 
 	return string(seedArr[args.Start-1 : args.Start-1+args.Length])
+}
+
+func passwordPart2(args Args) string {
+	return "TODO"
 }
