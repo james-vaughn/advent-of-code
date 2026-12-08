@@ -64,5 +64,6 @@ func password(args Args) string {
 }
 
 func passwordPart2(args Args) string {
-	return "TODO"
+	password := make([]rune, args.Length)
+	return string(password)
 }
